@@ -9,16 +9,17 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Nawasara\GooglePeople\Services\GooglePeopleService;
-use Paparee\BaleNawasara\App\Models\HelpdeskForm;
 
 class SyncContactToGooglePeopleJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     /**
-     * Ticket ID yang akan disinkronkan
+     * Data yang akan disinkronkan
      */
-    protected $ticketId;
+    protected $name;
+    protected $nip;
+    protected $phone;
 
     /**
      * UUID user pemilik tiket
@@ -28,38 +29,34 @@ class SyncContactToGooglePeopleJob implements ShouldQueue
     /**
      * Create a new job instance.
      */
-    public function __construct($ticketId, $userUuid)
+    public function __construct($name, $nip, $phone, $userUuid)
     {
-        $this->ticketId = $ticketId;
+        $this->name = $name;
+        $this->nip = $nip;
+        $this->phone = $phone;
         $this->userUuid = $userUuid;
     }
 
     public function handle(GooglePeopleService $google): void
     {
-        $ticket = HelpdeskForm::find($this->ticketId);
-
-        if (!$ticket) {
-            Log::warning("SyncContactToGooglePeopleJob: Tiket dengan ID {$this->ticketId} tidak ditemukan.");
-            return;
-        }
 
         try {
             $success = $google->createContact(
-                $ticket->name,
-                $ticket->nip,
-                $ticket->phone,
+                $this->name,
+                $this->nip,
+                $this->phone,
                 $this->userUuid,
             );
 
             if ($success) {
-                Log::info("Kontak {$ticket->phone} berhasil disinkronkan ke Google People.");
+                Log::info("Kontak {$this->phone} berhasil disinkronkan ke Google People.");
             } else {
-                Log::info("Session {$ticket->session} sudah ada atau gagal ditambahkan ke Google People.");
+                Log::info("Session {$this->phone} sudah ada atau gagal ditambahkan ke Google People.");
             }
 
         } catch (\Throwable $e) {
             Log::error('Gagal menyinkronkan kontak ke Google People.', [
-                'ticket_id' => $this->ticketId,
+                'phone' => $this->phone,
                 'error' => $e->getMessage(),
             ]);
 
